@@ -10,11 +10,7 @@ public class ShoppingCart {
     }
 
     public boolean removeItem(String name) {
-        if (items.containsKey(name)) {
-            items.remove(name);
-            return true;
-        }
-        return false;
+        return items.remove(name) != null;
     }
 
     public double getTotal() {
@@ -40,9 +36,7 @@ public class ShoppingCart {
         if (newPrice <= 0) {
             return;
         }
-        if (items.containsKey(name)) {
-            items.put(name, (double) newPrice);
-        }
+        items.replace(name, (double) newPrice);
     }
 
 }
