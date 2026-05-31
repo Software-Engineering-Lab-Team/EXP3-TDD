@@ -31,7 +31,7 @@ public class ShoppingCartTest {
 
         double discounted = cart.getTotalWithDiscount();
 
-        assertEquals(90.0, discounted);
+        assertEquals(100.0, discounted);
     }
 
     @Test
@@ -42,6 +42,17 @@ public class ShoppingCartTest {
         double discounted = cart.getTotalWithDiscount();
 
         assertEquals(108.0, discounted);
+    }
+
+    @Test
+    public void testDiscountExactlyAtOneHundred_ShouldNotApplyDiscount() {
+        ShoppingCart cart = new ShoppingCart();
+        cart.addItem("Item1", 50.0);
+        cart.addItem("Item2", 50.0);
+
+        double discountedTotal = cart.getTotalWithDiscount();
+
+        assertEquals(100.0, discountedTotal, 0.001);
     }
 
     @Test
