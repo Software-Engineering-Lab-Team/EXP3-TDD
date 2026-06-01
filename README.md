@@ -1,93 +1,185 @@
-# Base Project For TDD shoppingcart 
 
 
 
-## Getting started
+### پوشه libs
+به دلیل اختلال و محدودیت‌های دسترسی به اینترنت و عدم امکان دانلود خودکار وابستگی‌ها توسط مِیون (Maven)، پلتفرم اجرای تست با خطای عدم شناسایی لایبرری‌ها مواجه شد. برای دور زدن این مشکل، وابستگی‌های فیزیکی مورد نیاز برای اجرای JUnit 5 (شامل فایل‌های JAR پلتفرم، موتور اجرا و ابزارهای گزارش‌دهی خطای تست) به صورت دستی دانلود و در دایرکتوری محلی `libs` قرار گرفتند؛ سپس این پوشه به عنوان یک دایرکتوری مرجع لایبرری (JAR Directory) به تنظیمات ساختار پروژه (Project Structure) اضافه شد تا فرآیند کامپایل و اجرای تست‌ها کاملاً مستقل از اینترنت انجام شود.
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+---
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+### وضعیت اولیه پروژه
+در ابتدای کار، پس از پیکربندی کامل محیط و رفع نواقص مربوط به وابستگی‌ها، کل پروژه با موفقیت بیلد شد و تمام تست‌های اولیه موجود در سیستم با موفقیت اجرا شده و چراغ سبز گرفتند. پس از این پایداری اولیه، فرآیند تحلیل باگ و چرخه TDD آغاز گردید.
+![تست های پاس شده](images/1.png)
 
-## Add your files
+---
 
-- [ ] [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-- [ ] [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+## بخش ۱: کشف باگ و تحلیل تست
+### سوال ۱
+نقص در متد `getTotalWithDiscount` رخ می‌دهد؛ جایی که شرط تخفیف به اشتباه `>= 100` نوشته شده و مرز دقیق ۱۰۰ را هم مشمول تخفیف ۱۰ درصدی کرده است. تست‌های قبلی به دلیل عدم پوشش حالت‌های لبه (Edge Cases) و استفاده از مبالغ بسیار بالاتر، این باگ محاسباتی پنهان را کشف نکردند. حالت‌های لبه، نقاط بحرانی خطاهای منطقی برنامه‌نویسان هستند که عدم تست اختصاصی آن‌ها، باعث تایید رفتارهای اشتباه سیستم در مرزهای محاسباتی می‌شود.
+
+---
+
+### سوال ۲ 
+#### ۱. کد تست جدید 
+```java
+@Test
+public void testDiscountExactlyAtOneHundred_ShouldNotApplyDiscount() {
+    ShoppingCart cart = new ShoppingCart();
+    cart.addItem("Item1", 50.0);
+    cart.addItem("Item2", 50.0);
+    assertEquals(100.0, cart.getTotalWithDiscount(), 0.001);
+}
 
 ```
-cd existing_repo
-git remote add origin https://hamgit.ir/se-lab/base-project-for-tdd-shoppingcart.git
-git branch -M main
-git push -uf origin main
+
+#### ۲. فاز قرمز (خروجی تست شکست‌خورده)
+![خروجی تست جدید شکست خورده - فاز قرمز](images/2.png)
+
+
+
+#### ۳. اصلاحات انجام شده در کد اصلی
+
+```java
+public double getTotalWithDiscount() {
+    double total = getTotal();
+    if (total > 100) {
+        return total * 0.9;
+    }
+    return total;
+}
+
 ```
 
-## Integrate with your tools
+#### ۴. فاز قرمز ثانویه (شکست تست قدیمیِ معیوب)
 
-- [ ] [Set up project integrations](https://hamgit.ir/se-lab/base-project-for-tdd-shoppingcart/-/settings/integrations)
+پس از اصلاح کد اصلی، تست قدیمی پروژه به نام `testDiscountAtBoundary_WRONG` که فرضیه مرزی اشتباهی داشت (انتظار خروجی ۹۰ در مرز ۱۰۰) شکست خورد، چرا که کد اصلاح‌شده اکنون به درستی مقدار ۱۰۰ را برمی‌گرداند.
+![خروجی شکست تست قدیمی معیوب](images/3.png)
 
-## Collaborate with your team
+#### ۵. اصلاح تست قدیمی و فاز سبز نهایی (خروجی موفقیت‌آمیز تست‌ها)
 
-- [ ] [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-- [ ] [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-- [ ] [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-- [ ] [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-- [ ] [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+با تغییر مقدار Expected در تست قدیمی از ۹۰.۰ به ۱۰۰.۰ و تصحیح منطق آن، مجدداً کل ساختار تست ران شد و تمام تست‌ها به صورت یکپارچه سبز شدند.
+![خروجی موفقیت آمیز تمام تست ها - فاز سبز](images/4.png)
+#### ۶. تحلیل تأثیر اصلاح بر سایر کامپوننت‌ها
 
-## Test and Deploy
+این تغییر بدون آسیب زدن به ساختار داده‌ها، خروجی محاسباتی سبد خرید را به منطق واقعی بیزینس نزدیک کرد. اصلاح شرط مرزی، تضمین نمود که رفتارهای مالی متصل به این متد در سایر بخش‌های سیستم دچار خطا و بازگشت باگ نشوند.
 
-Use the built-in continuous integration in GitLab.
+---
 
-- [ ] [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/)
-- [ ] [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-- [ ] [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-- [ ] [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-- [ ] [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+### سوال ۳
 
-***
+نوشتن تست پس از پیاده‌سازی، به دلیل سوگیری ذهنی توسعه‌دهنده نسبت به کدهای موجود، ریسک فراموشی و از قلم افتادن سناریوهای مرزی مهم را به شدت افزایش می‌دهد. این رویکرد سنتی باعث اتصال شدید تست‌ها به جزئیات پیاده‌سازی (Tight Coupling) می‌شود؛ در نتیجه با کوچک‌ترین بازآرایی (Refactoring)، تست‌ها بی‌دلیل شکست می‌خورند و هزینه تغییر و نگهداری سیستم بالا می‌رود. همچنین کشف دیرهنگام خطاهای منطقی در مراحل نهایی، فرآیند ردیابی، رفع باگ و یکپارچه‌سازی لایبرری‌ها را زمان‌بر و پرهزینه می‌کند.
 
-# Editing this README
+---
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+## بخش 2: توسعه مبتنی بر تست (TDD)
+در این قسمت مطابق گردش کار TDD یک ویژگی جدید با افزودن متد `updateItemPrice (String itemName, int newPrice)` را به سیستم اضافه می کنیم.
 
-## Suggestions for a good README
+---
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+#### فاز قرمز
+در پروژه اولیه این تابع وجود دارد و صرفا داخل آن پیاده سازی انجام نشده و در کلاس `ShoppingCart` داریم:
+```java
+        public void updateItemPrice(String name, int newPrice) {}
+```
+با این اوصاف وقتی سه تست مربوط به آن را در فایل `ShoppingCartTest` را از حالت کامنت خارج کرده و اجرا می کنیم، مطابق انتظار بخشی از آن ها رد می شوند.
+![بررسی تست های مربوط به update قیمت - فاز قرمز](images/5.png)
 
-## Name
-Choose a self-explaining name for your project.
+#### فاز سبز
+بعد از بررسی تست ها با هدف پاس کردن تست ها کد مربوط به متد مورد نظر را تولید می کنیم.
+```java
+public void updateItemPrice(String name, int newPrice) {
+        if (newPrice <= 0) {
+            return;
+        }
+        if (items.containsKey(name)) {
+            items.put(name, (double) newPrice);
+        }
+    }
+```
+در این پیاده سازی برای قیمت های نامعتبر و اجناس نامعتبر تغییر قیمتی رخ نمی دهد و در صورت معتبر بودن هر دو تغییر لازم صورت می گیرد.
+پس از این با اجرای مجدد تست ها به حالت پذیرش همه تست ها می رسیم.
+![بررسی تست های مربوط به update قیمت - فاز سبز](images/6.png)
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+#### فاز بازآرایی
+در ادامه بعد از پاس شدن همه تست ها به بازآرایی (refactor) کردن کد های این کلاس می پردازیم. در این پروسه از تعدادی از خواص و متد های از پیش تعریف شده برای داده ساختار map استفاده می کنیم تا با حفظ کارایی کد آن را بهبود بدهیم. در طول این پروسه تست ها را اجرا می کنیم تا از پاس شدن مجدد آن ها اطمینان داشته باشیم.
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+##### بازآرایی تابع `removeItem`
+با استفاده از کد زیر از 2 بار سرچ کردن در Map جلوگیری می کنیم.
+```java
+public boolean removeItem(String name) {
+        return items.remove(name) != null;
+    }
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+```
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+##### بازآرایی تابع `updateItemPrice`
+در این متد هم با استفاده از قابلیت replace در map از سرچ های اضافه روی map جلوگیری می کنیم.
+```java
+public void updateItemPrice(String name, int newPrice) {
+        if (newPrice <= 0) {
+            return;
+        }
+        items.replace(name, (double) newPrice);
+    }
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+```
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+---
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+### سوال 4
+در این روش چون تمرکز ما روی پاس شدن تست ها است، درک بهتر و دقیق تری از نیازمندی سیستم داریم و از دنبال کردن اهداف جانبی جلوگیری می کنیم.
+این امر باعث می شود که از پیش آمدن خطا های احتمالی جلوگیری شود. همچنین با بررسی لحظه به لحظه عملکرد کد در تست ها در فاز سبز باگ ها بلافاصله پیدا می شدند و در همان لحظه به راحتی رفع می شدند و این باعث شد که اطمینان ما به سیستم بیشتر شود. در نتیجه مشابه بخش قبل احتیاجی نبود که در کد دنبال باگ هایی بگردیم که اصلا در تست ها به آن ها در ابتدا توجهی نشده بود.
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+---
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+### سوال 5
+- مزایا: در این روش با کشف سریع باگ ها از رخ دادن باگ های رگرسیون جلوگیری می شود. همچنین بستر مناسبی برای بازآرایی کد فراهم می شود و احتمال ایجاد خطا و هزینه برطرف کردن آن کمتر می شود (نگهداری راحت تر و توسعه سریع تر). علاوه بر این کیفیت ساختاری کد نیز با جلوگیری از اضافه کاری بهبود پیدا می کند.
+- معایب: تمام مزایای معرفی شده در صورتی معتبر و مطلوب ما هستند که تست های از پیش طراحی شده کیفیت مناسب و دقت بالایی داشته باشند و دقیقا نیازمندی مورد نظر را در بر گرفته باشند. این امر باعث می شود که هزینه تست نویسی اولیه بالاتر برود و همچنین این پروسه طراحی تست های اولیه را زمان بر تر کند تا دقت مورد نظر در تست ها برقرار باشد و سناریویی جا نیفتاده باشد.
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+---
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+## تحلیل پوشش تست
 
-## License
-For open source projects, say how it is licensed.
+### سوال 6
+در این سوال در سه فاز ابتدا پوشش تست ها را بررسی کرده و موارد عدم پوشش را مشخص می کنیم و در فاز بعد آن ها را مورد تست قرا می دهیم و در نهایت بعد از این تغییرات پوشش را مجددا مشاهده کرده و مقایسه می کنیم.
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+#### فاز 1
+در این فاز به کمک ابزار های تست موجود در IntelliJ و اجرا کننده تست JaCoCo پوشش تست های موجود را بررسی می کنیم.
+![بررسی پوشش تست های موجود](images/7.png)
+ 
+در این قسمت مشاهده می شود که در عین این که تمام متد های کلاس `ShoppingCart`بررسی می شوند، تمام خط ها و برنچ های آن بررسی نشده اند و پوشش در آن ها کمتر از 100 درصد است. همچنین به دلیل عدم تعریف تست برای دو کلاس دیگر آن ها نیز پوشش صفر دارند.
+ در ادامه با تحلیل خط های کد و استفاده از ابزار کمکی JaCoCO و رنگ بندی خطوط کد بر اساس تست شدن/نشدن، مشخص شد که ورودی های نامعتبر قسمت برای `updateItemPrice` تست نشده اند (کنترل قیمت های منفی و صفر). بنابراین انشعاب مربوط به آن پوشش کامل ندارد. همچنین انشعاب اعمال نشدن تخفیف برای مجموع مبالغ کمتر از 100 نیز در متد `getTotalWithDiscount` پوشش داده نشده است. همچنین حالت های لبه ای مانند سبد خرید خالی و مجموع 99.99 نیز بررسی نشده اند.
+
+---
+
+### فاز ۲ 
+
+با توجه به نقص‌های کشف‌شده در فاز اول، تست‌های جامع جدیدی متمرکز بر سناریوهای لبه و انشعاب‌های تاریک طراحی و به سه فایل `ShoppingCartTest`، `ItemTest` و `MainTest` اضافه شدند.
+
+#### ۱. سناریوهای لبه و پوشش اعشاری (Floating-point precision)
+* **تست مبالغ مرزی حساس ($99.99$ و $100.01$):** برای اطمینان از اعمال تخفیف ۱۰ درصدی صرفاً برای مبالغ اکیداً بزرگتر از ۱۰۰ و مقاومت در برابر خطاهای محاسبات اعشاری پردازنده (با اعمال دلتای `0.001`).
+* **عدم تغییر دیتای اصلی:** تأیید اینکه متد تخفیف روی مقادیر اصلی ذخیره‌شده در سبد خرید اثری نمی‌گذارد.
+* **سبدهای خاص:** پیاده‌سازی تست برای سناریوی سبد خرید کاملاً خالی و سبد حاوی تنها یک کالا.
+
+#### ۲. سناریوهای ساختاری و انشعاب‌های متدها
+* **کنترل ورودی‌های نامعتبر:** تست ارسال قیمت صفر و منفی در متد `updateItemPrice` (شرط `newPrice <= 0`).
+* **مدیریت کالاهای هم‌نام:** بررسی اوررایت شدن قیمت در صورت ثبت نام تکراری.
+* **حذف و به‌روزرسانی کالای ناموجود:** پوشش دادن مسیرهای جایگزین (False) در مپ برای تکمیل انشعاب‌های متدهای `removeItem` و `updateItemPrice`.
+* **تست بار سیستم:** بررسی عملکرد سبد خرید با تعداد زیاد کالا (۱۰۰۰ آیتم).
+
+**تضمین صحت رفتار در بازآرایی (Refactoring):** این تست‌ها به عنوان یک تور امنیتی عمل می‌کنند تا در صورت هرگونه بازآرایی در منطق داخلی سیستم، صحت عملکرد آن کاملاً حفظ شود.
+
+---
+
+### فاز ۳ 
+
+پس از اجرای تست‌های جدید، معیارهای JaCoCo مجدداً اندازه‌گیری شد که منجر به موفقیت کامل پروژه گردید.
+![بررسی پوشش تست های جدید](images/8.png)
+#### ۱. تحلیل  خطوط و انشعاب‌های جدید پوشش‌داده‌شده
+* **کلاس ShoppingCart:** خطوط ران‌نشده متد به‌روزرسانی پُر شد و انشعاب‌های آن با پوشش مسیرهای منفی/صفر و حذف کالای ناموجود، از ۷۵٪  به ۱۰۰٪ رسید.
+* **کلاس Main:** تمام ۳ خط متد اجرایی اصلی سیستم به همراه **۲ انشعاب شرطی حلقه `for`** (شرط ورود و خروج حلقه `i <= 5`) کاملاً سبز شدند.
+* **کلاس Item:** تمام ۵ خط مربوط به متد سازنده و گترهای کلاس که سابقاً خالی بودند، تحت پوشش کامل درآمدند.
+
+#### ۲. تعیین مؤثرترین تست جدید در بهبود پوشش (تحلیل آماری)
+ کلاس `ShoppingCart` از ابتدا پوشش بالایی ($94\%$) داشت.
+
+**مؤثرترین تست‌ها، پیاده‌سازی کلاس‌های تست `MainTest` و `ItemTest` بودند.** این دو کلاس در فاز اول پوشش **۰٪ مطلق** داشتند و معدل کل پروژه را در بخش خطوط به ۵۹٪ و در بخش انشعاب‌ها به ۶۰٪ کاهش داده بودند. با نوشتن تست برای این دو بخش، آمادگی کل سیستم با یک جهش بزرگ در هر دو متریک به **۱۰۰٪** رسید. در مرتبه دوم، تست حذف کالای ناموجود با پر کردن آخرین انشعاب مفقود سبد خرید، کاورج اختصاصی آن کلاس را تکمیل کرد.
